@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Love Quest 💗</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:linear-gradient(145deg,#201638,#52305e);font-family:system-ui,Arial,sans-serif;color:#fff;display:flex;justify-content:center;padding:16px}
+main{width:min(100%,520px)}header{text-align:center}h1{margin:5px 0;color:#ffd8eb;font-size:32px}header p{margin:0 0 14px;color:#e5cfe9;font-size:13px}
+.card{background:#2c2045;border:1px solid #79598d;border-radius:22px;padding:14px;box-shadow:0 15px 40px #10091d88}
+.hud{display:flex;justify-content:space-between;gap:6px;margin-bottom:12px;flex-wrap:wrap}.tag{background:#49345e;border-radius:20px;padding:7px 10px;font-size:13px}.tag b{color:#ffdc7a}
+#board{display:grid;grid-template-columns:repeat(10,1fr);gap:3px;background:#17152a;padding:7px;border-radius:15px;aspect-ratio:1/1}
+.cell{border-radius:6px;background:#51416a;display:flex;align-items:center;justify-content:center;font-size:clamp(15px,4vw,25px);min-width:0;aspect-ratio:1}
+.wall{background:#8a6596}.player{background:#f5b8d5}.heart{background:#76506f}.gate{background:#9b7848}
+.controls{display:grid;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(2,48px);gap:7px;justify-content:center;margin:15px auto 8px}
+button{border:0;border-radius:13px;background:#644778;color:white;font-weight:800;font-size:20px;touch-action:manipulation}
+.controls button:active,.primary:active{filter:brightness(1.25);transform:scale(.97)}
+#up{grid-column:2}#left{grid-column:1;grid-row:2}#down{grid-column:2;grid-row:2}#right{grid-column:3;grid-row:2}
+.primary{display:block;margin:10px auto 0;background:linear-gradient(135deg,#ff82b9,#d94f9b);padding:12px 24px;border-radius:30px;font-size:15px;color:#fff}
+.note{text-align:center;color:#e0cde9;font-size:12px;line-height:1.5;margin:10px 4px 2px}
+#message{display:none;text-align:center;background:#fff4fa;color:#392544;padding:16px;border-radius:16px;margin-top:12px;line-height:1.5}#message button{font-size:14px;padding:10px 18px;background:#d94f9b;margin-top:8px}
+#startScreen{position:fixed;inset:0;background:#171129ed;display:flex;align-items:center;justify-content:center;padding:22px;z-index:5}
+.dialog{max-width:370px;background:#fff5fa;color:#352342;border-radius:22px;padding:24px;text-align:center;box-shadow:0 15px 55px #0008}.dialog h2{color:#c34483;margin:0 0 8px}.dialog p{line-height:1.5}
+.small{font-size:11px;color:#c9b7d8;text-align:center;margin-top:12px}
+</style>
+</head>
+<body>
+<main>
+<header><h1>💗 LOVE QUEST</h1><p>THE KAUTHAR EDITION · tiny adventure, big heart</p></header>
+<section class="card">
+<div class="hud"><span class="tag">LEVEL <b id="level">1</b>/3</span><span class="tag">HEARTS <b id="score">0</b>/<b id="goal">3</b></span><span class="tag" id="status">Find the hearts</span></div>
+<div id="board" aria-label="Game board"></div>
+<div class="controls">
+<button id="up" aria-label="Up">▲</button><button id="left" aria-label="Left">◀</button><button id="down" aria-label="Down">▼</button><button id="right" aria-label="Right">▶</button>
+</div>
+<p class="note">Use the arrows or your keyboard. Collect every 💗, then reach the ⭐. Avoid the purple blocks!</p>
+<div id="message"></div>
+</section>
+<p class="small">made by ⋆˚𝜗 𝐄𝐌𝐑𝐋𝐃 𝜚˚⋆</p>
+</main>
+<div id="startScreen"><div class="dialog"><h2 id="introTitle">A quest for Kauthar 💌</h2><p id="introText">Collect all the hearts, dodge the blocks and reach the star. Beat all three levels to unlock a little message.</p><button class="primary" id="start">START QUEST ✨</button></div></div>
+<script>
+(function(){
+"use strict";
+var board=document.getElementById("board"),levelEl=document.getElementById("level"),scoreEl=document.getElementById("score"),goalEl=document.getElementById("goal"),statusEl=document.getElementById("status"),message=document.getElementById("message"),screen=document.getElementById("startScreen");
+var maps=[
+{walls:[[2,1],[2,2],[2,3],[5,0],[5,1],[5,6],[5,7],[7,3],[7,4]],hearts:[[1,1],[4,4],[8,1]],gate:[8,8]},
+{walls:[[1,2],[2,2],[3,2],[5,1],[5,2],[5,3],[7,5],[7,6],[7,7]],hearts:[[1,8],[3,4],[6,1],[8,8]],gate:[8,1]},
+{walls:[[2,0],[2,1],[2,2],[4,4],[4,5],[4,6],[7,1],[7,2],[7,3]],hearts:[[1,1],[1,7],[3,3],[5,8],[6,1]],gate:[8,8]}
+];
+var level=0,player={x:0,y:0},collected=[],started=false,locked=false;
+function same(a,b){return a[0]===b[0]&&a[1]===b[1]}
+function current(){return maps[level]}
+function has(list,x,y){return list.some(function(p){return p[0]===x&&p[1]===y})}
+function render(){
+ board.innerHTML="";
+ for(var y=0;y<10;y++)for(var x=0;x<10;x++){
+  var el=document.createElement("div");el.className="cell";
+  if(has(current().walls,x,y)){el.classList.add("wall");el.textContent="✦"}
+  if(has(current().hearts.filter(function(h){return !has(collected,h[0],h[1])}),x,y)){el.classList.add("heart");el.textContent="💗"}
+  if(same(current().gate,[x,y])){el.classList.add("gate");el.textContent="⭐"}
+  if(player.x===x&&player.y===y){el.className="cell player";el.textContent="😊"}
+  board.appendChild(el);
+ }
+ levelEl.textContent=level+1;scoreEl.textContent=collected.length;goalEl.textContent=current().hearts.length;
+ statusEl.textContent=collected.length===current().hearts.length?"Reach the star!":"Find the hearts";
+}
+function say(title,text,button,action){
+ message.style.display="block";message.innerHTML="";
+ var h=document.createElement("b");h.textContent=title;message.appendChild(h);
+ var p=document.createElement("p");p.textContent=text;message.appendChild(p);
+ var b=document.createElement("button");b.textContent=button;b.onclick=action;message.appendChild(b);
+ locked=true;
+}
+function move(dx,dy){
+ if(!started||locked)return;
+ var nx=player.x+dx,ny=player.y+dy;
+ if(nx<0||nx>9||ny<0||ny>9||has(current().walls,nx,ny))return;
+ player.x=nx;player.y=ny;
+ if(has(current().hearts,nx,ny)&&!has(collected,nx,ny)){collected.push([nx,ny]);}
+ render();
+ if(collected.length===current().hearts.length&&same([nx,ny],current().gate)){
+  if(level<2)say("LEVEL COMPLETE 🌟","Every heart found. One more level to go!","NEXT LEVEL",function(){level++;player={x:0,y:0};collected=[];message.style.display="none";locked=false;render()});
+  else say("SECRET MESSAGE 💌","Kauthar, you make ordinary days feel like bonus levels. Thanks for being you. ❤️","PLAY AGAIN",function(){level=0;player={x:0,y:0};collected=[];message.style.display="none";locked=false;render()});
+ }
+}
+var dirs={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
+Object.keys(dirs).forEach(function(d){document.getElementById(d).addEventListener("click",function(){move(dirs[d][0],dirs[d][1])})});
+document.addEventListener("keydown",function(e){var k=e.key.toLowerCase(),d=({arrowup:"up",w:"up",arrowdown:"down",s:"down",arrowleft:"left",a:"left",arrowright:"right",d:"right"})[k];if(d){e.preventDefault();move(dirs[d][0],dirs[d][1])}});
+document.getElementById("start").addEventListener("click",function(){screen.style.display="none";started=true;render()});
+render();
+})();
+</script>
+</body>
+</html>
